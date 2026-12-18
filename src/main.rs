@@ -16,9 +16,13 @@ use windows_sys::Win32::{
     },
 };
 
-use crate::core::{game_object::GameObject, renderer::Renderer, scene::Scene, sprite::Sprite};
-use std::f64::consts::PI;
+use crate::{
+    assets::{image::{TEST_DATA}, tilemaps::{MAP_COLS, MAP_ROWS, TEST_MAP, TEST_TILESET}}, core::{
+        game_object::GameObject, renderer::Renderer, scene::Scene, sprite::{Sprite, TileLayer},
+    },
+};
 
+mod assets;
 mod core;
 
 /// 창 프로시저(WM_PAINT)와 메인 루프가 함께 접근하는 게임 상태.
@@ -26,18 +30,6 @@ struct AppState {
     scene: Scene,
     renderer: Renderer,
 }
-
-#[rustfmt::skip]
-static TEST_DATA: [u32; 8 * 8] = [
-    0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000,
-    0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040,
-    0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040,
-    0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040,
-    0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040,
-    0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040,
-    0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040, 0xFFE04040,
-    0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000
-];
 
 unsafe extern "system" fn window_proc(
     hwnd: windows_sys::Win32::Foundation::HWND,
@@ -156,35 +148,47 @@ fn main() {
             return;
         }
 
-        let test_sprite: Sprite = Sprite {
+        // 본격적 게임 초기화
+
+        let test_sprite = Sprite {
             w: 8,
             h: 8,
-            pivot_x: 4,
-            pivot_y: 4,
             pixels: &TEST_DATA,
         };
 
-        let test_gameobject: GameObject = GameObject {
-            x: 20.0,
+        let test_gameobject = GameObject {
+            x: 200.0,
             y: 30.0,
+            pivot_x: 4,
+            pivot_y: 4,
+            scale_x: 1.0,
+            scale_y: 1.0,
             x_velocity: 0.0,
             y_velocity: 0.0,
             sprite: test_sprite,
         };
 
+        let test_tilemap = TileLayer {
+            tileset: &TEST_TILESET,
+            tiles: TEST_MAP.to_vec(),
+            cols: MAP_COLS,
+            rows: MAP_ROWS
+        };
+
         let scale = 3;
         let (w, h) = (800 / scale, 600 / scale);
-        let test_renderer: Renderer =
+        let renderer: Renderer =
             Renderer::new(w, h).expect("렌더러를 생성하는 과정에서 문제가 발생했습니다.");
 
         let mut test_scene: Scene = Scene::default();
-        test_scene.background_color = 0xFFFFFFFF;
+        test_scene.background_color = 0xFF000000;
 
         test_scene.add_object(test_gameobject);
+        test_scene.add_tilemap(test_tilemap);
 
         let mut app = AppState {
             scene: test_scene,
-            renderer: test_renderer,
+            renderer: renderer,
         };
 
         // 창 프로시저(WM_PAINT)가 렌더링할 수 있도록 상태 포인터를 user data에 저장
@@ -207,13 +211,14 @@ fn main() {
 
             // 2. delta time
             let now = Instant::now();
-            let dt = (now - last).as_secs_f32().min(0.25);
+            let dt = (now - last).as_secs_f32().min(0.25) as f64;
             last = now;
 
+            app.scene.update(dt);
             app.scene.render(&mut app.renderer);
             app.renderer.present(hwnd);
-            app.scene.get_object(0).unwrap().x += 0.01;
-            app.scene.get_object(0).unwrap().y += 0.01;
+
+            app.scene.get_object(0).unwrap().y_velocity += 98.0 * dt;
 
             let _ = dt;
 
