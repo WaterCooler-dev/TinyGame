@@ -1,6 +1,8 @@
 use crate::core::{
     game_object::GameObject,
+    input::Input,
     renderer::{DrawProperties, Renderer},
+    script::{Script, UpdateContext},
     sprite::TileLayer,
 };
 
@@ -15,21 +17,44 @@ pub struct Scene {
 }
 
 struct GameObjectSlot {
-    pub id: u32,
-    pub object: GameObject,
+    id: u32,
+    object: GameObject,
+    script: Option<Box<dyn Script>>,
 }
 
 impl Scene {
     /// GameObject를 Scene에 추가하고 GameObject의 Id를 리턴합니다.
+    pub fn add_scripted_object(
+        &mut self,
+        object: GameObject,
+        script: impl Script + 'static,
+    ) -> u32 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.game_objects.push(GameObjectSlot {
+            id: id,
+            object: object,
+            script: Some(Box::new(script)),
+        });
+        id
+    }
+
     pub fn add_object(&mut self, object: GameObject) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
-        self.game_objects.push(GameObjectSlot { id, object });
+        self.game_objects.push(GameObjectSlot {
+            id: id,
+            object: object,
+            script: None,
+        });
         id
     }
 
     pub fn find(&mut self, id: u32) -> Option<&GameObject> {
-        self.game_objects.iter().find(|e| e.id == id).map(|e| &e.object)
+        self.game_objects
+            .iter()
+            .find(|e| e.id == id)
+            .map(|e| &e.object)
     }
 
     pub fn find_mut(&mut self, id: u32) -> Option<&mut GameObject> {
@@ -56,7 +81,8 @@ impl Scene {
 
             for v in 0..tilemap.rows {
                 for h in 0..tilemap.cols {
-                    let Some(rect) = tilemap.tileset.tile_rect(tilemap.tiles[index] as usize) else {
+                    let Some(rect) = tilemap.tileset.tile_rect(tilemap.tiles[index] as usize)
+                    else {
                         continue;
                     };
 
@@ -92,14 +118,29 @@ impl Scene {
         }
     }
 
-    pub fn update(&mut self, delta_time: f32) {
+    /// 씬이 시작될 때 각 오브젝트의 스크립트 `start`를 한 번 실행한다.
+    pub fn start(&mut self) {
         for slot in self.game_objects.iter_mut() {
-            let object = &mut slot.object;
+            let GameObjectSlot { object, script, .. } = slot;
+            if let Some(script) = script.as_mut() {
+                script.start(object);
+            }
+        }
+    }
 
-            // 1. 속도 갱신
+    pub fn update(&mut self, delta_time: f32, input: &Input) {
+        for slot in self.game_objects.iter_mut() {
+            let GameObjectSlot { object, script, .. } = slot;
+
+            // 1. 스크립트 갱신 (입력 처리, 속도 설정 등)
+            if let Some(script) = script.as_mut() {
+                script.update(object, UpdateContext::new(input, delta_time));
+            }
+
+            // 2. 속도 갱신
             object.y_velocity += GRAVITY * object.gravity_scale * delta_time;
 
-            // 2. 위치 갱신
+            // 3. 위치 갱신
             object.x += object.x_velocity * delta_time;
             object.y += object.y_velocity * delta_time;
         }

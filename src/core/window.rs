@@ -1,6 +1,5 @@
 use std::{
     cell::{Cell, RefCell},
-    collections::HashSet,
     ffi::c_void,
     fmt,
     mem::{size_of, zeroed},
@@ -26,114 +25,10 @@ use windows_sys::Win32::{
     },
 };
 
+use super::input::{Input, MouseButton};
 use super::renderer::Renderer;
 
 const CLASS_NAME: &str = "TinyGameCore";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum MouseButton {
-    Left,
-    Right,
-    Middle,
-}
-
-#[derive(Default)]
-pub struct Input {
-    keys_down: HashSet<u32>,
-    keys_pressed: HashSet<u32>,
-    keys_released: HashSet<u32>,
-
-    mouse_x: i32,
-    mouse_y: i32,
-    mouse_down: HashSet<MouseButton>,
-    mouse_pressed: HashSet<MouseButton>,
-    mouse_released: HashSet<MouseButton>,
-
-    resized: bool,
-    client_width: i32,
-    client_height: i32,
-}
-
-impl Input {
-    pub fn key_down(&self, vk: u32) -> bool {
-        self.keys_down.contains(&vk)
-    }
-
-    pub fn key_pressed(&self, vk: u32) -> bool {
-        self.keys_pressed.contains(&vk)
-    }
-
-    pub fn key_released(&self, vk: u32) -> bool {
-        self.keys_released.contains(&vk)
-    }
-
-    pub fn mouse_position(&self) -> (i32, i32) {
-        (self.mouse_x, self.mouse_y)
-    }
-
-    pub fn mouse_down(&self, button: MouseButton) -> bool {
-        self.mouse_down.contains(&button)
-    }
-
-    pub fn mouse_pressed(&self, button: MouseButton) -> bool {
-        self.mouse_pressed.contains(&button)
-    }
-
-    pub fn mouse_released(&self, button: MouseButton) -> bool {
-        self.mouse_released.contains(&button)
-    }
-
-    pub fn resized(&self) -> bool {
-        self.resized
-    }
-
-    pub fn client_size(&self) -> (i32, i32) {
-        (self.client_width, self.client_height)
-    }
-
-    fn begin_frame(&mut self) {
-        self.keys_pressed.clear();
-        self.keys_released.clear();
-        self.mouse_pressed.clear();
-        self.mouse_released.clear();
-        self.resized = false;
-    }
-
-    fn on_key_down(&mut self, vk: u32) {
-        if self.keys_down.insert(vk) {
-            self.keys_pressed.insert(vk);
-        }
-    }
-
-    fn on_key_up(&mut self, vk: u32) {
-        if self.keys_down.remove(&vk) {
-            self.keys_released.insert(vk);
-        }
-    }
-
-    fn on_mouse_move(&mut self, x: i32, y: i32) {
-        self.mouse_x = x;
-        self.mouse_y = y;
-    }
-
-    fn on_mouse_down(&mut self, button: MouseButton) {
-        if self.mouse_down.insert(button) {
-            self.mouse_pressed.insert(button);
-        }
-    }
-
-    fn on_mouse_up(&mut self, button: MouseButton) {
-        if self.mouse_down.remove(&button) {
-            self.mouse_released.insert(button);
-        }
-    }
-
-    fn on_resize(&mut self, width: i32, height: i32) {
-        self.resized = true;
-        self.client_width = width;
-        self.client_height = height;
-    }
-}
 
 pub struct WindowConfig {
     pub title: &'static str,
@@ -227,11 +122,7 @@ impl Window {
             AdjustWindowRectEx(&mut window_rect, WS_OVERLAPPEDWINDOW, 0, 0);
 
             let state = Box::new(WindowState {
-                input: RefCell::new(Input {
-                    client_width: config.client_width,
-                    client_height: config.client_height,
-                    ..Input::default()
-                }),
+                input: RefCell::new(Input::new(config.client_width, config.client_height)),
                 min_client_width: config.min_client_width,
                 min_client_height: config.min_client_height,
                 renderer: Cell::new(None),
@@ -366,13 +257,13 @@ unsafe extern "system" fn window_proc(
             }
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 if let Some(state) = window_state(hwnd) {
-                    state.input.borrow_mut().on_key_down(w_param as u32);
+                    state.input.borrow_mut().on_key_down(w_param as u16);
                 }
                 0
             }
             WM_KEYUP | WM_SYSKEYUP => {
                 if let Some(state) = window_state(hwnd) {
-                    state.input.borrow_mut().on_key_up(w_param as u32);
+                    state.input.borrow_mut().on_key_up(w_param as u16);
                 }
                 0
             }

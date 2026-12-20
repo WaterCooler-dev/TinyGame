@@ -31,13 +31,3 @@ pub static TEST_MAP: [usize; MAP_COLS * MAP_ROWS] = [
     // 11: 벽돌 밑단
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 ];
-
-pub static TEST_TILESET: TilemapSprite = TilemapSprite {
-    sprite: Sprite {
-        w: 16,
-        h: 16,
-        pixels: &TILE_SHEET_DATA,
-    },
-    tile_scale_x: 8,
-    tile_scale_y: 8,
-};
