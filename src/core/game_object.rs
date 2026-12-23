@@ -1,3 +1,5 @@
+use crate::core::collider::{Aabb, Collider};
+
 use super::sprite::Sprite;
 
 pub struct GameObject {
@@ -15,5 +17,19 @@ pub struct GameObject {
 
     pub gravity_scale: f32,
 
+    pub collider: Option<Collider>,
+
     pub sprite: Sprite,
+}
+
+impl GameObject {
+    pub fn aabb(&self) -> Option<Aabb> {
+        let c = self.collider.as_ref()?;
+        Some(Aabb {
+            x: self.x + c.offset_x,
+            y: self.y + c.offset_y,
+            w: c.w,
+            h: c.h,
+        })
+    }
 }

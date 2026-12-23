@@ -3,20 +3,24 @@ mod core;
 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_LEFT, VK_RIGHT, VK_UP};
 
-use crate::core::{
-    app::App,
-    game_object::GameObject,
-    scene::Scene,
-    script::{Script, UpdateContext},
-    sprite::{Sprite, TileLayer},
-    window::WindowConfig,
+use crate::{
+    assets::tilemaps::TEST_MAP_PROPS,
+    core::{
+        app::App,
+        game_object::GameObject,
+        scene::Scene,
+        script::{Script, UpdateContext},
+        sprite::Sprite,
+        tilemap::TileLayer,
+        window::WindowConfig,
+    },
 };
 use crate::{
     assets::{
         image::{TEST_DATA, TILE_SHEET_DATA},
         tilemaps::{MAP_COLS, MAP_ROWS, TEST_MAP},
     },
-    core::sprite::TilemapSprite,
+    core::tilemap::TilemapSprite,
 };
 
 struct PlayerScript {
@@ -56,7 +60,7 @@ fn main() {
     };
 
     let test_gameobject = GameObject {
-        x: 200.0,
+        x: 30.0,
         y: 30.0,
         pivot_x: 4,
         pivot_y: 4,
@@ -66,6 +70,12 @@ fn main() {
         y_velocity: 0.0,
         gravity_scale: 0.0,
         sprite: test_sprite,
+        collider: Some(core::collider::Collider {
+            w: 8.0,
+            h: 8.0,
+            offset_x: -4.0,
+            offset_y: -4.0,
+        }),
     };
 
     pub static TEST_TILESET: TilemapSprite = TilemapSprite {
@@ -81,8 +91,10 @@ fn main() {
     let test_tilemap = TileLayer {
         tileset: &TEST_TILESET,
         tiles: TEST_MAP.to_vec(),
+        props: TEST_MAP_PROPS.to_vec(),
         cols: MAP_COLS,
         rows: MAP_ROWS,
+        scale: 1.0,
     };
 
     let mut scene = Scene::default();

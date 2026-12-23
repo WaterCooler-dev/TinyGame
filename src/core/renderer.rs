@@ -5,7 +5,10 @@ use windows_sys::Win32::Foundation::RECT;
 use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
 use windows_sys::Win32::{Foundation::HWND, Graphics::Gdi::*};
 
-use crate::core::sprite::{Sprite, TileRect, TilemapSprite};
+use crate::core::{
+    sprite::Sprite,
+    tilemap::{TileRect, TilemapSprite},
+};
 
 #[derive(Debug)]
 pub enum RendererError {
@@ -25,10 +28,10 @@ impl fmt::Display for RendererError {
 impl std::error::Error for RendererError {}
 
 pub struct DrawProperties {
-    pub x: i32,
-    pub y: i32,
-    pub scale_x: i32,
-    pub scale_y: i32,
+    pub x: f32,
+    pub y: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
     pub pivot_x: i32,
     pub pivot_y: i32,
 }
@@ -102,51 +105,7 @@ impl Renderer {
     }
 
     pub fn draw_sprite(&mut self, sprite: &Sprite, config: DrawProperties) {
-        // 0 이하의 배율은 그릴 게 없거나 정의되지 않으므로 건너뜀
-        if config.scale_x <= 0 || config.scale_y <= 0 {
-            return;
-        }
-
-        // 기준점도 확대된 크기만큼 빼야 확대해도 기준점이 (x, y)에 고정된다
-        let left = config.x - config.pivot_x * config.scale_x;
-        let top = config.y - config.pivot_y * config.scale_y;
-
-        // 확대된 스프라이트가 화면에서 차지하는 크기
-        let dw = sprite.w as i32 * config.scale_x;
-        let dh = sprite.h as i32 * config.scale_y;
-
-        // 화면 좌표계에서 직접 클리핑 (화면 안에 들어오는 구간만 남김)
-        let x0 = left.max(0);
-        let y0 = top.max(0);
-        let x1 = (left + dw).min(self.width as i32);
-        let y1 = (top + dh).min(self.height as i32);
-
-        // 완전히 화면 밖이면 바로 종료
-        if x0 >= x1 || y0 >= y1 {
-            return;
-        }
-
-        // self.pixels()가 self를 가변으로 빌리므로, 필요한 값은 먼저 꺼내 둔다
-        let stride = self.width;
-        let pixels = self.pixels();
-
-        for dy in y0..y1 {
-            // 대상 행 → 소스 행. dy >= top이 보장되므로 음수가 되지 않는다
-            let sy = ((dy - top) / config.scale_y) as usize;
-
-            for dx in x0..x1 {
-                // 대상 열 → 소스 열
-                let sx = ((dx - left) / config.scale_x) as usize;
-
-                let pixel = sprite.get_pixel(sx, sy);
-                if pixel >> 24 == 0 {
-                    continue; // 알파 0 = 투명
-                }
-
-                // 위에서 범위를 잘라 뒀으니 dx, dy는 항상 화면 안이라 as usize가 안전
-                pixels[dy as usize * stride + dx as usize] = pixel;
-            }
-        }
+        self.blit_scaled(sprite, 0, 0, sprite.w, sprite.h, &config);
     }
 
     pub fn draw_tile(
@@ -155,24 +114,51 @@ impl Renderer {
         tile: TileRect,
         config: DrawProperties,
     ) {
-        // 0 이하의 배율은 그릴 게 없거나 정의되지 않으므로 건너뜀
-        if config.scale_x <= 0 || config.scale_y <= 0 {
+        self.blit_scaled(
+            &sprite_sheet.sprite,
+            tile.x,
+            tile.y,
+            tile.w,
+            tile.h,
+            &config,
+        );
+    }
+
+    /// 소수점 배율을 포함한 nearest-neighbor 블리팅.
+    ///
+    /// `src_*`는 스프라이트 시트 안에서 그릴 영역이고, `config`의
+    /// `x`/`y`/`scale_*`/`pivot_*`은 화면 좌표계 기준이다.
+    fn blit_scaled(
+        &mut self,
+        sprite: &Sprite,
+        src_x: usize,
+        src_y: usize,
+        src_w: usize,
+        src_h: usize,
+        config: &DrawProperties,
+    ) {
+        // 0 이하이거나 유한하지 않은 배율은 그릴 수 없다
+        if !config.scale_x.is_finite()
+            || !config.scale_y.is_finite()
+            || config.scale_x <= 0.0
+            || config.scale_y <= 0.0
+        {
             return;
         }
 
         // 기준점도 확대된 크기만큼 빼야 확대해도 기준점이 (x, y)에 고정된다
-        let left = config.x - config.pivot_x * config.scale_x;
-        let top = config.y - config.pivot_y * config.scale_y;
+        let left = config.x - config.pivot_x as f32 * config.scale_x;
+        let top = config.y - config.pivot_y as f32 * config.scale_y;
 
         // 확대된 스프라이트가 화면에서 차지하는 크기
-        let dw = tile.w as i32 * config.scale_x;
-        let dh = tile.h as i32 * config.scale_y;
+        let dw = src_w as f32 * config.scale_x;
+        let dh = src_h as f32 * config.scale_y;
 
         // 화면 좌표계에서 직접 클리핑 (화면 안에 들어오는 구간만 남김)
-        let x0 = left.max(0);
-        let y0 = top.max(0);
-        let x1 = (left + dw).min(self.width as i32);
-        let y1 = (top + dh).min(self.height as i32);
+        let x0 = left.floor().max(0.0) as i32;
+        let y0 = top.floor().max(0.0) as i32;
+        let x1 = (left + dw).ceil().min(self.width as f32) as i32;
+        let y1 = (top + dh).ceil().min(self.height as f32) as i32;
 
         // 완전히 화면 밖이면 바로 종료
         if x0 >= x1 || y0 >= y1 {
@@ -184,14 +170,22 @@ impl Renderer {
         let pixels = self.pixels();
 
         for dy in y0..y1 {
-            // 대상 행 → 소스 행. dy >= top이 보장되므로 음수가 되지 않는다
-            let sy = tile.y + ((dy - top) / config.scale_y) as usize;
+            // 대상 행 → 소스 행. 소수점 배율에서도 올바른 픽셀을 고른다
+            let sy = ((dy as f32 - top) / config.scale_y).floor() as isize;
+            if sy < 0 || sy >= src_h as isize {
+                continue;
+            }
+            let sy = src_y + sy as usize;
 
             for dx in x0..x1 {
                 // 대상 열 → 소스 열
-                let sx = tile.x + ((dx - left) / config.scale_x) as usize;
+                let sx = ((dx as f32 - left) / config.scale_x).floor() as isize;
+                if sx < 0 || sx >= src_w as isize {
+                    continue;
+                }
+                let sx = src_x + sx as usize;
 
-                let pixel = sprite_sheet.sprite.get_pixel(sx, sy);
+                let pixel = sprite.get_pixel(sx, sy);
                 if pixel >> 24 == 0 {
                     continue; // 알파 0 = 투명
                 }

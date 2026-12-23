@@ -1,5 +1,3 @@
-use crate::{assets::image::TILE_SHEET_DATA, core::sprite::*};
-
 pub const MAP_COLS: usize = 25;
 pub const MAP_ROWS: usize = 12;
 
@@ -30,4 +28,40 @@ pub static TEST_MAP: [usize; MAP_COLS * MAP_ROWS] = [
     1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
     // 11: 벽돌 밑단
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+];
+
+pub const NONE: u8 = 0;
+pub const SOLID: u8 = 1;
+
+// 아래 표를 읽기 쉽게 줄여 쓴 이름
+const N: u8 = NONE;
+const S: u8 = SOLID;
+
+// 배열 길이를 COLS * ROWS로 선언했으니, 칸 수가 안 맞으면 컴파일 에러가 납니다.
+#[rustfmt::skip]
+pub static TEST_MAP_PROPS: [u8; MAP_COLS * MAP_ROWS] = [
+    // 0: 벽돌 천장
+    S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,
+    // 1
+    S, N,N,N,N,N,N,N,N,N,N, N,N,N,N,N,N,N,N,N,N, N,N,N, S,
+    // 2: 물웅덩이 (물은 통과 가능이라 NONE)
+    S, N,N,N,N,N,N,N,N,N,N, N,N,N,N,N,N,N,N,N,N, N,N,N, S,
+    // 3
+    S, N,N,N,N,N,N,N,N,N,N, N,N,N,N,N,N,N,N,N,N, N,N,N, S,
+    // 4
+    S, N,N,N,N,N,N,N,N,N,N, N,N,N,N,N,N,N,N,N,N, N,N,N, S,
+    // 5
+    S, N,N,N,N,N,N,N,N,N,N, N,N,N,N,N,N,N,N,N,N, N,N,N, S,
+    // 6: 가운데 돌 블록
+    S, N,N,N,N,N,N,N,N,N,N, S,S,S, N,N,N,N,N,N,N,N,N,N, S,
+    // 7
+    S, N,N,N,N,N,N,N,N,N,N, N,N,N,N,N,N,N,N,N,N, N,N,N, S,
+    // 8: 벽돌 담장
+    S, N,N,N, S,S,S,S,S, N,N,N,N,N,N,N,N,N,N, N,N,N,N,N, S,
+    // 9
+    S, N,N,N,N,N,N,N,N,N,N, N,N,N,N,N,N,N,N,N,N, N,N,N, S,
+    // 10: 돌 바닥
+    S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,
+    // 11: 벽돌 밑단
+    S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,S,
 ];
